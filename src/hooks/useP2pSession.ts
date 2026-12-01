@@ -4,6 +4,7 @@ import type {
   BrowserCapabilities,
   ConnectionMetrics,
   FileManifestItem,
+  TextMessageItem,
   TransferHistoryEntry,
   TransferProgress,
 } from '../types/p2p';
@@ -30,6 +31,8 @@ export function useP2pSession() {
   const [channelOpen, setChannelOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [progressItems, setProgressItems] = useState<TransferProgress[]>([]);
+  const [textMessages, setTextMessages] = useState<TextMessageItem[]>([]);
+  const [unreadTextCount, setUnreadTextCount] = useState(0);
   const [incomingOffer, setIncomingOffer] = useState<{
     transferId: string;
     files: FileManifestItem[];
@@ -86,6 +89,20 @@ export function useP2pSession() {
         onProgressUpdate: (items) => setProgressItems(items),
         onIncomingOffer: (files, transferId, chunkSize) =>
           setIncomingOffer({ files, transferId, chunkSize }),
+        onTextMessage: (msg) => {
+          setTextMessages((prev) => [
+            {
+              id: msg.id,
+              direction: 'received',
+              senderNickname: peerNickname ?? 'Peer',
+              plainText: msg.plainText,
+              richHtml: msg.richHtml,
+              timestamp: msg.timestamp,
+            },
+            ...prev,
+          ]);
+          setUnreadTextCount((c) => c + 1);
+        },
         onFileComplete: (entry) => {
           if (!settings.saveLocalHistory) return;
           const record: TransferHistoryEntry = {
@@ -310,6 +327,29 @@ export function useP2pSession() {
     setPeerNickname('Direct Peer');
   }, []);
 
+  const sendTextMessage = useCallback(
+    async (plainText: string, richHtml: string | null) => {
+      if (!engineRef.current || !channelOpen) {
+        setErrorBanner('Connect to a peer before sending text.');
+        return;
+      }
+      const id = generateSessionId();
+      await engineRef.current.sendTextMessage(id, plainText, richHtml);
+      setTextMessages((prev) => [
+        {
+          id,
+          direction: 'sent',
+          senderNickname: settings.deviceNickname,
+          plainText,
+          richHtml,
+          timestamp: Date.now(),
+        },
+        ...prev,
+      ]);
+    },
+    [channelOpen, settings.deviceNickname]
+  );
+
   const disconnect = useCallback(() => {
     wsRef.current?.close();
     mqttRef.current?.close();
@@ -345,6 +385,11 @@ export function useP2pSession() {
       setProgressItems((prev) =>
         prev.filter((p) => p.status !== 'completed' && p.status !== 'cancelled')
       ),
+    textMessages,
+    unreadTextCount,
+    clearUnreadText: () => setUnreadTextCount(0),
+    clearTextMessages: () => setTextMessages([]),
+    sendTextMessage,
     clearLocalData,
     createOfflineOffer,
     acceptOfflineOffer,

@@ -136,3 +136,12 @@ export interface ResumeMetadata {
   receivedChunkIndices: number[];
   updatedAt: number;
 }
+
+export interface TextMessageItem {
+  id: string;
+  direction: 'sent' | 'received';
+  senderNickname: string;
+  plainText: string;
+  richHtml: string | null;
+  timestamp: number;
+}

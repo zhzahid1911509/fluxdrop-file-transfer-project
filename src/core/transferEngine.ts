@@ -7,6 +7,7 @@ import {
   finalizeMerkleSha256,
 } from '../security/crypto';
 import { isPotentiallyDangerousFile, sanitizeFilename } from '../security/sanitize';
+import { sanitizeRichHtml } from '../security/htmlSanitize';
 import {
   checkStorageAvailability,
   createStreamingWriter,
@@ -70,6 +71,8 @@ export class TransferEngine {
     transferId: string,
     chunkSize: number
   ) => void;
+  private onTextMessage?: (msg: { id: string; plainText: string; richHtml: string | null; timestamp: number }) => void;
+  private textChunks = new Map<string, { total: number; parts: string[] }>();
   private onCompleteCallback: (entry: {
     fileName: string;
     size: number;
@@ -99,6 +102,7 @@ export class TransferEngine {
         transferId: string,
         chunkSize: number
       ) => void;
+      onTextMessage?: (msg: { id: string; plainText: string; richHtml: string | null; timestamp: number }) => void;
       onFileComplete: (entry: {
         fileName: string;
         size: number;
@@ -112,6 +116,7 @@ export class TransferEngine {
     this.onProgressUpdate = callbacks.onProgressUpdate;
     this.onIncomingOffer = callbacks.onIncomingOffer;
     this.onCompleteCallback = callbacks.onFileComplete;
+    this.onTextMessage = callbacks.onTextMessage;
   }
 
   public configure(opts: {
@@ -273,6 +278,25 @@ export class TransferEngine {
     });
   }
 
+  public async sendTextMessage(id: string, plainText: string, richHtml: string | null): Promise<void> {
+    const payloadStr = JSON.stringify({ id, plainText, richHtml, timestamp: Date.now() });
+    const CHUNK_CHARS = 48000;
+    if (payloadStr.length <= CHUNK_CHARS) {
+      this.transport.sendControl({ type: 'TEXT_MESSAGE', id, plainText, richHtml, timestamp: Date.now() });
+      return;
+    }
+    const total = Math.ceil(payloadStr.length / CHUNK_CHARS);
+    for (let i = 0; i < total; i++) {
+      this.transport.sendControl({
+        type: 'TEXT_MESSAGE_CHUNK',
+        id,
+        index: i,
+        total,
+        data: payloadStr.slice(i * CHUNK_CHARS, (i + 1) * CHUNK_CHARS),
+      });
+    }
+  }
+
   public rejectIncomingOffer(transferId: string): void {
     this.transport.sendControl({
       type: 'TRANSFER_REJECT',
@@ -400,6 +424,40 @@ export class TransferEngine {
         if (p) {
           p.status = 'paused';
           this.emitProgress(true);
+        }
+        break;
+      }
+      case 'TEXT_MESSAGE': {
+        const plainText = String(msg.plainText ?? '');
+        const rawHtml = typeof msg.richHtml === 'string' ? sanitizeRichHtml(msg.richHtml) : null;
+        this.onTextMessage?.({
+          id: String(msg.id ?? crypto.randomUUID()),
+          plainText,
+          richHtml: rawHtml,
+          timestamp: Number(msg.timestamp ?? Date.now()),
+        });
+        break;
+      }
+      case 'TEXT_MESSAGE_CHUNK': {
+        const id = String(msg.id);
+        const total = Number(msg.total);
+        const index = Number(msg.index);
+        const entry = this.textChunks.get(id) ?? { total, parts: new Array(total).fill('') };
+        entry.parts[index] = String(msg.data ?? '');
+        this.textChunks.set(id, entry);
+        if (entry.parts.every((p) => p.length > 0)) {
+          this.textChunks.delete(id);
+          try {
+            const parsed = JSON.parse(entry.parts.join(''));
+            this.onTextMessage?.({
+              id: String(parsed.id ?? id),
+              plainText: String(parsed.plainText ?? ''),
+              richHtml: typeof parsed.richHtml === 'string' ? sanitizeRichHtml(parsed.richHtml) : null,
+              timestamp: Number(parsed.timestamp ?? Date.now()),
+            });
+          } catch {
+            // ignore malformed chunked text
+          }
         }
         break;
       }

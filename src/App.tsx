@@ -18,12 +18,14 @@ import {
   Monitor,
   Share,
   X,
+  MessageSquareText,
 } from 'lucide-react';
 import { useP2pSession } from './hooks/useP2pSession';
 import { QrCodeSvg } from './components/QrCodeSvg';
 import { ProgressPanel } from './components/ProgressPanel';
 import { PerformanceMonitor } from './components/PerformanceMonitor';
 import { SettingsModal } from './components/SettingsModal';
+import { TextSharePanel } from './components/TextSharePanel';
 import { formatBytes } from './security/sanitize';
 import { MAX_SUPPORTED_FILE_BYTES } from './utils/capabilities';
 import { BluetoothTransport } from './transports/bluetoothTransport';
@@ -55,6 +57,11 @@ export function App() {
     resumeFile,
     cancelFile,
     clearCompleted,
+    textMessages,
+    unreadTextCount,
+    clearUnreadText,
+    clearTextMessages,
+    sendTextMessage,
     clearLocalData,
     createOfflineOffer,
     acceptOfflineOffer,
@@ -62,7 +69,7 @@ export function App() {
     disconnect,
   } = useP2pSession();
 
-  const [activeTab, setActiveTab] = useState<'send' | 'receive' | 'history'>('send');
+  const [activeTab, setActiveTab] = useState<'send' | 'receive' | 'text' | 'history'>('send');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -259,7 +266,7 @@ export function App() {
 
         {/* Mode Switcher — Responsive Grid on Small Screens */}
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid w-full grid-cols-3 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:w-auto sm:inline-flex">
+          <div className="grid w-full grid-cols-4 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:w-auto sm:inline-flex">
             <button
               type="button"
               onClick={() => setActiveTab('send')}
@@ -283,6 +290,26 @@ export function App() {
             >
               <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span>Receive</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('text');
+                clearUnreadText();
+              }}
+              className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
+                activeTab === 'text'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              <MessageSquareText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span>Text</span>
+              {unreadTextCount > 0 && activeTab !== 'text' && (
+                <span className="ml-0.5 rounded-full bg-emerald-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  {unreadTextCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -603,6 +630,17 @@ export function App() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* TEXT TAB */}
+        {activeTab === 'text' && (
+          <TextSharePanel
+            connected={channelOpen}
+            peerNickname={peerNickname}
+            messages={textMessages}
+            onSendText={sendTextMessage}
+            onClearMessages={clearTextMessages}
+          />
         )}
 
         {/* HISTORY TAB */}
