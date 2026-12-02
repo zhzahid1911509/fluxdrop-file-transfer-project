@@ -19,6 +19,8 @@ import {
   Share,
   X,
   MessageSquareText,
+  ChevronDown,
+  Link2,
 } from 'lucide-react';
 import { useP2pSession } from './hooks/useP2pSession';
 import { QrCodeSvg } from './components/QrCodeSvg';
@@ -79,6 +81,8 @@ export function App() {
   const [isInstalledPwa, setIsInstalledPwa] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [bleStatus, setBleStatus] = useState<string | null>(null);
+  const [showAdvancedSend, setShowAdvancedSend] = useState(false);
+  const [showAdvancedReceive, setShowAdvancedReceive] = useState(false);
   const [offlineOfferToken, setOfflineOfferToken] = useState<string>('');
   const [offlineAnswerInput, setOfflineAnswerInput] = useState<string>('');
   const [offlineOfferInput, setOfflineOfferInput] = useState<string>('');
@@ -167,6 +171,16 @@ export function App() {
     setTimeout(() => setCopiedCode(false), 1800);
   };
 
+  const handlePasteJoinCode = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const cleaned = text.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6);
+      if (cleaned) setJoinCodeInput(cleaned);
+    } catch {
+      setErrorBanner('Clipboard permission denied—please type the 6-letter code manually.');
+    }
+  };
+
   const handleBluetoothScan = async () => {
     try {
       setBleStatus('Scanning nearby BLE devices...');
@@ -180,9 +194,9 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 pb-[env(safe-area-inset-bottom)] text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/90">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2.5 sm:px-4 sm:py-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm sm:h-9 sm:w-9">
@@ -193,7 +207,7 @@ export function App() {
                 FluxDrop P2P
               </h1>
               <p className="truncate text-[10px] text-slate-500 dark:text-slate-400 sm:text-[11px]">
-                Serverless · Up to 5 GB Direct
+                Direct Encrypted Sharing · Up to 5 GB
               </p>
             </div>
           </div>
@@ -205,17 +219,8 @@ export function App() {
                 onClick={() => void handleInstallClick()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-500 sm:px-3"
               >
-                <Smartphone className="h-3.5 w-3.5" />
-                <span>Install App</span>
-              </button>
-            )}
-            {channelOpen && (
-              <button
-                type="button"
-                onClick={disconnect}
-                className="max-w-[130px] truncate rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300 sm:max-w-none"
-              >
-                Disconnect ({peerNickname ?? 'Peer'})
+                <Smartphone className="h-3.5 w-3.5 shrink-0" />
+                <span>Install</span>
               </button>
             )}
             <button
@@ -247,7 +252,33 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-4 sm:py-6">
+      <main className="mx-auto max-w-5xl space-y-4 px-3 py-3.5 sm:space-y-6 sm:px-4 sm:py-6">
+        {/* Friendly Live Connection Banner */}
+        {channelOpen ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-200 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
+              <span className="truncate">
+                Connected to <strong>{peerNickname ?? 'Peer Device'}</strong> — ready to send files or text
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={disconnect}
+              className="shrink-0 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 dark:bg-slate-900 dark:text-rose-400"
+            >
+              Disconnect
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-[11px] text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 sm:px-4 sm:text-xs">
+            <span>
+              <strong>Quick Start:</strong> 1. Create a pairing code on Sender · 2. Enter code or scan QR on Receiver · 3. Share files or rich text directly.
+            </span>
+            <Shield className="hidden h-4 w-4 shrink-0 text-emerald-500 sm:block" />
+          </div>
+        )}
+
         {errorBanner && (
           <div className="flex items-start justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200 sm:p-4 sm:text-sm">
             <div className="flex min-w-0 items-start gap-2">
@@ -264,104 +295,245 @@ export function App() {
           </div>
         )}
 
-        {/* Mode Switcher — Responsive Grid on Small Screens */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="grid w-full grid-cols-4 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:w-auto sm:inline-flex">
-            <button
-              type="button"
-              onClick={() => setActiveTab('send')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                activeTab === 'send'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              <Upload className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span>Send</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('receive')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                activeTab === 'receive'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              <Download className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span>Receive</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('text');
-                clearUnreadText();
-              }}
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                activeTab === 'text'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              <MessageSquareText className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span>Text</span>
-              {unreadTextCount > 0 && activeTab !== 'text' && (
-                <span className="ml-0.5 rounded-full bg-emerald-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
-                  {unreadTextCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('history')}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                activeTab === 'history'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              <History className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span>History ({history.length})</span>
-            </button>
-          </div>
+        {/* Responsive 4-Tab Navigation */}
+        <nav
+          aria-label="Primary sections"
+          className="grid w-full grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:inline-flex sm:w-auto sm:gap-1"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('send')}
+            className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-medium transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${
+              activeTab === 'send'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            <Upload className="h-4 w-4 shrink-0" />
+            <span>Send</span>
+          </button>
 
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 sm:justify-end sm:text-xs">
-            <Shield className="h-3.5 w-3.5 shrink-0 text-emerald-500 sm:h-4 sm:w-4" />
-            <span>Zero central storage · DTLS encrypted</span>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('receive')}
+            className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-medium transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${
+              activeTab === 'receive'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            <Download className="h-4 w-4 shrink-0" />
+            <span>Receive</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('text');
+              clearUnreadText();
+            }}
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-medium transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${
+              activeTab === 'text'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            <MessageSquareText className="h-4 w-4 shrink-0" />
+            <span>Text</span>
+            {unreadTextCount > 0 && activeTab !== 'text' && (
+              <span className="absolute right-1.5 top-1 rounded-full bg-emerald-500 px-1.5 text-[9px] font-bold text-white sm:static sm:ml-0.5 sm:text-[10px]">
+                {unreadTextCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-medium transition sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${
+              activeTab === 'history'
+                ? 'bg-sky-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            <History className="h-4 w-4 shrink-0" />
+            <span>History</span>
+          </button>
+        </nav>
 
         {/* SEND TAB */}
         {activeTab === 'send' && (
-          <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-            <div className="space-y-4 lg:col-span-2">
+          <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
+            {/* Pairing Card — First on Mobile so Step 1 is immediately visible */}
+            <div className="order-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5 lg:order-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+                  Step 1 · Pair Device
+                </span>
+                {isUsingServerlessMqtt && (
+                  <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                    Encrypted WSS
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-2 text-sm font-semibold sm:text-base">Pair Receiver</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Create a 6-letter code or QR for the receiving device.
+              </p>
+
+              {!roomCode ? (
+                <button
+                  type="button"
+                  onClick={() => connectSignaling('host')}
+                  className="mt-3.5 w-full rounded-xl bg-sky-600 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-sky-500 sm:text-sm"
+                >
+                  Create Pairing Session
+                </button>
+              ) : (
+                <div className="mt-4 flex flex-col items-center space-y-3">
+                  <QrCodeSvg value={`${window.location.origin}/?join=${roomCode}`} sizePx={148} />
+                  <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3.5 py-2 dark:bg-slate-950">
+                    <span className="font-mono text-xl font-bold tracking-widest text-sky-600 dark:text-sky-400 sm:text-2xl">
+                      {roomCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyCode}
+                      aria-label="Copy pairing code"
+                      className="rounded-lg p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800"
+                    >
+                      {copiedCode ? (
+                        <Check className="h-4 w-4 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => connectSignaling('host')}
+                    className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> New Code
+                  </button>
+                </div>
+              )}
+
+              {/* Collapsible Advanced Pairing Options */}
+              <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedSend((v) => !v)}
+                  className="flex w-full items-center justify-between text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Link2 className="h-3.5 w-3.5" /> Offline Direct / Bluetooth
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${showAdvancedSend ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showAdvancedSend && (
+                  <div className="mt-3 space-y-3">
+                    <div className="space-y-2">
+                      {!offlineOfferToken ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void createOfflineOffer()
+                              .then(setOfflineOfferToken)
+                              .catch((e) => setErrorBanner(e.message))
+                          }
+                          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                        >
+                          Generate Direct Offer Token
+                        </button>
+                      ) : (
+                        <div className="space-y-2">
+                          <textarea
+                            readOnly
+                            rows={2}
+                            value={offlineOfferToken}
+                            onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+                            className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2 font-mono text-[10px] dark:border-slate-700 dark:bg-slate-950"
+                          />
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              placeholder="Paste Receiver Answer Token"
+                              value={offlineAnswerInput}
+                              onChange={(e) => setOfflineAnswerInput(e.target.value)}
+                              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2.5 py-1.5 font-mono text-[10px] dark:border-slate-700"
+                            />
+                            <button
+                              type="button"
+                              disabled={!offlineAnswerInput.trim()}
+                              onClick={() =>
+                                void acceptOfflineAnswer(offlineAnswerInput).catch((e) =>
+                                  setErrorBanner(e.message)
+                                )
+                              }
+                              className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              Link
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!capabilities?.webBluetooth}
+                      onClick={() => void handleBluetoothScan()}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <Bluetooth className="h-4 w-4 shrink-0 text-sky-500" />
+                      <span className="truncate">
+                        {capabilities?.webBluetooth
+                          ? 'Pair via Bluetooth LE'
+                          : 'Web Bluetooth Unavailable'}
+                      </span>
+                    </button>
+                    {bleStatus && <p className="text-xs text-emerald-500">{bleStatus}</p>}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* File Selector & Dropzone — Step 2 */}
+            <div className="order-2 space-y-4 lg:order-1 lg:col-span-2">
               <div
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-white p-5 text-center transition hover:border-sky-500 dark:border-slate-700 dark:bg-slate-900 sm:p-10"
               >
-                <div className="mb-2.5 rounded-2xl bg-sky-50 p-2.5 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400 sm:mb-3 sm:p-3">
+                <span className="mb-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  Step 2 · Choose Files
+                </span>
+                <div className="mb-2 rounded-2xl bg-sky-50 p-2.5 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400 sm:mb-3 sm:p-3">
                   <Upload className="h-6 w-6 sm:h-7 sm:w-7" />
                 </div>
                 <p className="text-sm font-semibold sm:text-base">
                   Tap to select or drag & drop files
                 </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Streamed directly via WebRTC DataChannels without loading into RAM (up to 5 GB per file).
+                <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
+                  Streamed directly device-to-device without cloud storage (up to 5 GB per file).
                 </p>
 
                 <div className="mt-4 flex w-full flex-col justify-center gap-2 sm:mt-5 sm:w-auto sm:flex-row sm:gap-3">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 sm:w-auto sm:py-2 sm:text-sm"
+                    className="w-full rounded-xl bg-sky-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 sm:w-auto sm:text-sm"
                   >
                     Select Files
                   </button>
                   <button
                     type="button"
                     onClick={() => folderInputRef.current?.click()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 sm:w-auto sm:py-2 sm:text-sm"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 px-5 py-2.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 sm:w-auto sm:text-sm"
                   >
                     <FolderOpen className="h-4 w-4" /> Select Folder
                   </button>
@@ -389,7 +561,7 @@ export function App() {
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <h3 className="truncate text-xs font-semibold sm:text-sm">
-                      Selected ({selectedFiles.length} files · {formatBytes(totalSelectedSize)})
+                      Ready to Send ({selectedFiles.length} · {formatBytes(totalSelectedSize)})
                     </h3>
                     <button
                       type="button"
@@ -423,211 +595,115 @@ export function App() {
                   >
                     {channelOpen
                       ? `Send ${selectedFiles.length} File(s) to ${peerNickname ?? 'Peer'}`
-                      : 'Pair with Receiver First'}
+                      : 'Complete Step 1 (Pair Receiver) First'}
                   </button>
                 </div>
               )}
-            </div>
-
-            {/* Pairing Card */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-              <h2 className="text-sm font-semibold">Pair Receiver Device</h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Generate a temporary 6-letter code & QR session.
-              </p>
-
-              {isUsingServerlessMqtt && (
-                <p className="mt-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
-                  Serverless Encrypted WSS Relay active
-                </p>
-              )}
-              {!roomCode ? (
-                <button
-                  type="button"
-                  onClick={() => connectSignaling('host')}
-                  className="mt-4 w-full rounded-xl bg-sky-600 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 sm:text-sm"
-                >
-                  Create Pairing Session
-                </button>
-              ) : (
-                <div className="mt-4 flex flex-col items-center space-y-3.5">
-                  <QrCodeSvg value={`${window.location.origin}/?join=${roomCode}`} sizePx={156} />
-                  <div className="flex items-center gap-2 rounded-xl bg-slate-100 px-3.5 py-2 dark:bg-slate-950">
-                    <span className="font-mono text-xl font-bold tracking-widest text-sky-600 dark:text-sky-400 sm:text-2xl">
-                      {roomCode}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyCode}
-                      aria-label="Copy pairing code"
-                      className="rounded-lg p-1.5 hover:bg-slate-200 dark:hover:bg-slate-800"
-                    >
-                      {copiedCode ? (
-                        <Check className="h-4 w-4 text-emerald-500" />
-                      ) : (
-                        <Copy className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => connectSignaling('host')}
-                    className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" /> Regenerate Code
-                  </button>
-                </div>
-              )}
-
-              <div className="mt-4 space-y-2 border-t border-slate-200 pt-3.5 dark:border-slate-800">
-                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Serverless Direct Pairing (No Server Needed)
-                </p>
-                {!offlineOfferToken ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void createOfflineOffer()
-                        .then(setOfflineOfferToken)
-                        .catch((e) => setErrorBanner(e.message))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                  >
-                    Generate Direct Offer Token
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <textarea
-                      readOnly
-                      rows={2}
-                      value={offlineOfferToken}
-                      onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-                      className="w-full rounded-lg border border-slate-300 bg-slate-50 p-2 font-mono text-[10px] dark:border-slate-700 dark:bg-slate-950"
-                    />
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="Paste Receiver Answer Token"
-                        value={offlineAnswerInput}
-                        onChange={(e) => setOfflineAnswerInput(e.target.value)}
-                        className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-2.5 py-1.5 font-mono text-[10px] dark:border-slate-700"
-                      />
-                      <button
-                        type="button"
-                        disabled={!offlineAnswerInput.trim()}
-                        onClick={() =>
-                          void acceptOfflineAnswer(offlineAnswerInput).catch((e) =>
-                            setErrorBanner(e.message)
-                          )
-                        }
-                        className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
-                      >
-                        Link
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 border-t border-slate-200 pt-3.5 dark:border-slate-800">
-                <button
-                  type="button"
-                  disabled={!capabilities?.webBluetooth}
-                  onClick={() => void handleBluetoothScan()}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                >
-                  <Bluetooth className="h-4 w-4 shrink-0 text-sky-500" />
-                  <span className="truncate">
-                    {capabilities?.webBluetooth
-                      ? 'Pair via Bluetooth LE'
-                      : 'Web Bluetooth Unavailable'}
-                  </span>
-                </button>
-                {bleStatus && <p className="mt-2 text-xs text-emerald-500">{bleStatus}</p>}
-              </div>
             </div>
           </div>
         )}
 
         {/* RECEIVE TAB */}
         {activeTab === 'receive' && (
-          <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+          <div className="space-y-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
               <h2 className="text-sm font-semibold sm:text-base">
                 Enter 6-Letter Pairing Code
               </h2>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Enter the capital-letter code shown on the sender&apos;s screen.
+                Type or paste the capital-letter code shown on the sender&apos;s screen (or scan their QR code).
               </p>
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="text"
-                  maxLength={6}
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  pattern="[A-Z]{6}"
-                  placeholder="ABCDEF"
-                  value={joinCodeInput}
-                  onChange={(e) =>
-                    setJoinCodeInput(
-                      e.target.value
-                        .toUpperCase()
-                        .replace(/[^A-Z]/g, '')
-                        .slice(0, 6)
-                    )
-                  }
-                  className="w-full rounded-xl border border-slate-300 bg-transparent px-4 py-2.5 text-center font-mono text-lg uppercase tracking-widest dark:border-slate-700 sm:flex-1 sm:text-left"
-                />
+                <div className="flex flex-1 gap-2">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    pattern="[A-Z]{6}"
+                    placeholder="ABCDEF"
+                    value={joinCodeInput}
+                    onChange={(e) =>
+                      setJoinCodeInput(
+                        e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z]/g, '')
+                          .slice(0, 6)
+                      )
+                    }
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-transparent px-4 py-2.5 text-center font-mono text-lg uppercase tracking-[0.25em] dark:border-slate-700 sm:text-left"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handlePasteJoinCode()}
+                    className="shrink-0 rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                  >
+                    Paste
+                  </button>
+                </div>
                 <button
                   type="button"
                   disabled={joinCodeInput.trim().length < 4}
                   onClick={() => connectSignaling('guest', joinCodeInput)}
-                  className="w-full rounded-xl bg-sky-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50 sm:w-auto sm:text-sm"
+                  className="w-full rounded-xl bg-sky-600 px-6 py-2.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50 sm:w-auto sm:text-sm"
                 >
                   Connect
                 </button>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-              <h2 className="flex items-center gap-2 text-sm font-semibold sm:text-base">
-                <WifiOff className="h-4 w-4 shrink-0 text-amber-500" />
-                <span>Serverless Direct Pairing</span>
-              </h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Paste the Sender&apos;s Offer Token below to generate an Answer Token with zero backend.
-              </p>
-              <div className="mt-3 space-y-2">
-                <textarea
-                  rows={2}
-                  placeholder="Paste Sender Offer Token here..."
-                  value={offlineOfferInput}
-                  onChange={(e) => setOfflineOfferInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-transparent p-2.5 font-mono text-[11px] dark:border-slate-700"
+            {/* Collapsible Serverless Direct Pairing */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedReceive((v) => !v)}
+                className="flex w-full items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 sm:text-sm"
+              >
+                <span className="flex items-center gap-2">
+                  <WifiOff className="h-4 w-4 text-amber-500" />
+                  Serverless Direct Pairing (Offline / Token Mode)
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${showAdvancedReceive ? 'rotate-180' : ''}`}
                 />
-                <button
-                  type="button"
-                  disabled={!offlineOfferInput.trim()}
-                  onClick={() =>
-                    void acceptOfflineOffer(offlineOfferInput)
-                      .then(setOfflineAnswerToken)
-                      .catch((e) => setErrorBanner(e.message))
-                  }
-                  className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                >
-                  Generate Answer Token
-                </button>
-                {offlineAnswerToken && (
+              </button>
+
+              {showAdvancedReceive && (
+                <div className="mt-3 space-y-2.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Paste the Sender&apos;s Offer Token below to generate an Answer Token with zero signaling server.
+                  </p>
                   <textarea
-                    readOnly
                     rows={2}
-                    value={offlineAnswerToken}
-                    onClick={(e) => (e.target as HTMLTextAreaElement).select()}
-                    className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 p-2 font-mono text-[10px] dark:border-emerald-800 dark:bg-emerald-950/30"
+                    placeholder="Paste Sender Offer Token here..."
+                    value={offlineOfferInput}
+                    onChange={(e) => setOfflineOfferInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-transparent p-2.5 font-mono text-[11px] dark:border-slate-700"
                   />
-                )}
-              </div>
+                  <button
+                    type="button"
+                    disabled={!offlineOfferInput.trim()}
+                    onClick={() =>
+                      void acceptOfflineOffer(offlineOfferInput)
+                        .then(setOfflineAnswerToken)
+                        .catch((e) => setErrorBanner(e.message))
+                    }
+                    className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 sm:w-auto sm:px-5"
+                  >
+                    Generate Answer Token
+                  </button>
+                  {offlineAnswerToken && (
+                    <textarea
+                      readOnly
+                      rows={2}
+                      value={offlineAnswerToken}
+                      onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+                      className="w-full rounded-xl border border-emerald-300 bg-emerald-50/40 p-2 font-mono text-[10px] dark:border-emerald-800 dark:bg-emerald-950/30"
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -647,7 +723,7 @@ export function App() {
         {activeTab === 'history' && (
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
             <h2 className="mb-3 text-sm font-semibold sm:text-base">
-              Local Transfer History (IndexedDB Only)
+              Local Transfer History (On-Device Only)
             </h2>
             {history.length === 0 ? (
               <p className="text-xs text-slate-500 sm:text-sm">
@@ -784,7 +860,7 @@ export function App() {
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                iOS (iPhone/iPad)
+                iOS
               </button>
               <button
                 type="button"
@@ -795,7 +871,7 @@ export function App() {
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Windows / Mac
+                Windows
               </button>
             </div>
 
@@ -811,7 +887,7 @@ export function App() {
               <ol className="list-inside list-decimal space-y-2 text-xs text-slate-600 dark:text-slate-300">
                 <li>Open FluxDrop in <strong>Safari</strong> on your iPhone or iPad.</li>
                 <li className="flex items-center gap-1.5">
-                  <span>1. Tap the <strong>Share</strong> button</span>
+                  <span>Tap the <strong>Share</strong> button</span>
                   <Share className="inline h-3.5 w-3.5 text-sky-500" />
                   <span>at the bottom of Safari.</span>
                 </li>
